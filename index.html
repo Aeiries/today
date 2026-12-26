@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f12">
+<title>Today</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#0d0f12; --card:#15181d; --card2:#1a1e24; --border:#2a2f37;
+    --text:#f2f2f2; --muted:#9aa3ad; --gold:#d4af37; --gold2:#c9a227;
+    --red:#e06c5f; --green:#7bc47f;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:0 14px calc(20px + env(safe-area-inset-bottom)); max-width:560px; margin:0 auto;}
+  header{padding:22px 4px 6px;}
+  header h1{margin:0; font-size:34px; font-weight:800; letter-spacing:.5px; color:var(--gold);}
+  header .date{margin-top:2px; font-size:16px; color:var(--text); font-weight:600;}
+  header .greeting{margin-top:2px; font-size:14px; color:var(--muted);}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:16px;
+    padding:16px; margin-top:14px;}
+  .card h2{margin:0 0 10px; font-size:13px; letter-spacing:1.4px; text-transform:uppercase;
+    color:var(--gold2); font-weight:700; display:flex; justify-content:space-between; align-items:center;}
+  .card h2 button{font-size:12px; letter-spacing:0; text-transform:none;}
+  button{background:var(--card2); color:var(--gold); border:1px solid var(--border);
+    border-radius:10px; padding:8px 12px; font-size:14px; cursor:pointer;}
+  button:active{opacity:.7;}
+  button.primary{background:var(--gold); color:#111; font-weight:700; border-color:var(--gold);}
+  button.danger{color:var(--red);}
+  .empty{color:var(--muted); font-size:15px; padding:6px 0;}
+  /* Weather */
+  .wx-main{display:flex; align-items:center; gap:14px;}
+  .wx-icon{font-size:46px; line-height:1;}
+  .wx-temp{font-size:42px; font-weight:800;}
+  .wx-cond{font-size:15px; color:var(--text); font-weight:600;}
+  .wx-sub{font-size:13px; color:var(--muted); margin-top:3px;}
+  .wx-updated{font-size:11px; color:var(--muted); margin-top:10px;}
+  /* Rows */
+  .row{display:flex; align-items:flex-start; gap:10px; padding:10px 0; border-top:1px solid var(--border);}
+  .row:first-of-type{border-top:none;}
+  .row .time{flex:0 0 74px; font-size:14px; font-weight:700; color:var(--gold);}
+  .row .body{flex:1; min-width:0;}
+  .row .title{font-size:15px; font-weight:600; word-wrap:break-word;}
+  .row .place{font-size:13px; color:var(--muted); margin-top:1px; word-wrap:break-word;}
+  .row .note{font-size:13px; color:var(--muted); margin-top:1px; white-space:pre-wrap; word-wrap:break-word;}
+  .row .actions{flex:0 0 auto; display:flex; gap:6px;}
+  .row .actions button{padding:5px 9px; font-size:12px;}
+  .row.past{opacity:.45;}
+  .amt{font-weight:700; color:var(--text); white-space:nowrap;}
+  .due{font-size:12px; font-weight:700; padding:2px 8px; border-radius:20px; background:var(--card2);
+    border:1px solid var(--border); color:var(--gold); white-space:nowrap;}
+  .due.today{color:#111; background:var(--red); border-color:var(--red);}
+  .due.tomorrow{color:#111; background:var(--gold); border-color:var(--gold);}
+  /* Todos */
+  .todo-row{display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--border);}
+  .todo-row:first-of-type{border-top:none;}
+  .todo-row input[type=checkbox]{width:22px; height:22px; accent-color:var(--gold); flex:0 0 auto;}
+  .todo-row .t{flex:1; font-size:15px; word-wrap:break-word;}
+  .todo-row.done .t{text-decoration:line-through; color:var(--muted);}
+  .addrow{display:flex; gap:8px; margin-top:10px;}
+  .addrow input{flex:1;}
+  input,select,textarea{background:var(--card2); color:var(--text); border:1px solid var(--border);
+    border-radius:10px; padding:10px; font-size:15px; width:100%; font-family:inherit;}
+  input:focus,select:focus,textarea:focus{outline:1px solid var(--gold2);}
+  label{display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; letter-spacing:.4px;}
+  /* Panel (slide-up form) */
+  .panel-overlay{position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; z-index:40;}
+  .panel-overlay.open{display:block;}
+  .panel{position:fixed; left:0; right:0; bottom:0; z-index:41; background:var(--card);
+    border-top:1px solid var(--gold2); border-radius:18px 18px 0 0; padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+    max-width:560px; margin:0 auto; max-height:88vh; overflow-y:auto; display:none;}
+  .panel.open{display:block;}
+  .panel h3{margin:0 0 6px; font-size:18px; color:var(--gold);}
+  .panel .btnrow{display:flex; gap:8px; margin-top:16px;}
+  .panel .btnrow button{flex:1; padding:12px;}
+  .checkline{display:flex; align-items:center; gap:8px; margin-top:12px; font-size:14px; color:var(--text);}
+  .checkline input{width:20px; height:20px; accent-color:var(--gold); flex:0 0 auto;}
+  /* Tomorrow */
+  .tmr-item{font-size:14px; padding:5px 0; color:var(--text);}
+  .tmr-item .tt{color:var(--gold); font-weight:700; margin-right:8px;}
+  /* Settings */
+  .settings{display:flex; gap:8px; margin-top:14px;}
+  .settings button{flex:1;}
+  footer{text-align:center; color:var(--muted); font-size:12px; margin-top:22px; padding-bottom:6px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Today</h1>
+  <div class="date" id="hdr-date"></div>
+  <div class="greeting" id="hdr-greeting"></div>
+</header>
+
+<!-- 1. Weather -->
+<section class="card" id="weather-card">
+  <h2>Lumberton, TX Weather</h2>
+  <div id="wx-body"><div class="empty">Loading weather…</div></div>
+  <div class="wx-updated" id="wx-updated"></div>
+</section>
+
+<!-- 2. Today's Schedule -->
+<section class="card">
+  <h2>Today's Schedule <button id="btn-add-event">+ Add</button></h2>
+  <div id="events-list"></div>
+</section>
+
+<!-- 3. Bills Due -->
+<section class="card">
+  <h2>Bills Due — Next 7 Days <button id="btn-add-bill">+ Add</button></h2>
+  <div id="bills-due-list"></div>
+  <div style="margin-top:10px;">
+    <button id="btn-toggle-allbills" style="width:100%;">All bills ▾</button>
+    <div id="all-bills" style="display:none; margin-top:6px;"></div>
+  </div>
+</section>
+
+<!-- 4. Tomorrow -->
+<section class="card">
+  <h2>Tomorrow</h2>
+  <div id="tomorrow-body"></div>
+</section>
+
+<!-- 5. To-Do -->
+<section class="card">
+  <h2>To-Do <button id="btn-clear-done">Clear done</button></h2>
+  <div id="todo-list"></div>
+  <div class="addrow">
+    <input type="text" id="todo-input" placeholder="Add a to-do…" autocomplete="off">
+    <button class="primary" id="btn-add-todo">Add</button>
+  </div>
+</section>
+
+<div class="settings">
+  <button id="btn-export">⬇ Export backup</button>
+  <button id="btn-import">⬆ Import backup</button>
+  <input type="file" id="import-file" accept="application/json,.json" style="display:none;">
+</div>
+
+<footer>© 2026 @Aeiries — All rights reserved.</footer>
+
+<!-- Event form panel -->
+<div class="panel-overlay" id="overlay"></div>
+<div class="panel" id="event-panel">
+  <h3 id="event-panel-title">Add Event</h3>
+  <label>Title</label>
+  <input type="text" id="ev-title" placeholder="What's happening?">
+  <label>Date</label>
+  <input type="date" id="ev-date">
+  <label>Start time</label>
+  <input type="time" id="ev-start">
+  <label>End time (optional)</label>
+  <input type="time" id="ev-end">
+  <label>Place (optional)</label>
+  <input type="text" id="ev-place" placeholder="Where?">
+  <label>Note (optional)</label>
+  <textarea id="ev-note" rows="2" placeholder="Anything to remember?"></textarea>
+  <div class="btnrow">
+    <button id="ev-cancel">Cancel</button>
+    <button class="primary" id="ev-save">Save</button>
+  </div>
+</div>
+
+<!-- Bill form panel -->
+<div class="panel" id="bill-panel">
+  <h3 id="bill-panel-title">Add Bill</h3>
+  <label>Bill name</label>
+  <input type="text" id="bill-name" placeholder="e.g. Electric">
+  <label>Amount ($)</label>
+  <input type="number" id="bill-amount" inputmode="decimal" step="0.01" min="0" placeholder="0.00">
+  <div class="checkline"><input type="checkbox" id="bill-monthly"><span>Repeats monthly</span></div>
+  <div id="bill-date-wrap">
+    <label>Due date</label>
+    <input type="date" id="bill-date">
+  </div>
+  <div id="bill-day-wrap" style="display:none;">
+    <label>Due day of month (1–31)</label>
+    <input type="number" id="bill-day" min="1" max="31" step="1" placeholder="15">
+  </div>
+  <div class="btnrow">
+    <button id="bill-cancel">Cancel</button>
+    <button class="primary" id="bill-save">Save</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ State ============ */
+var KEY = "today-app-v1";
+var state = { events: [], bills: [], todos: [], weather: null };
+
+function load(){
+  try{
+    var raw = localStorage.getItem(KEY);
+    if(raw){
+      var parsed = JSON.parse(raw);
+      if(parsed && typeof parsed === "object"){
+        state.events = Array.isArray(parsed.events) ? parsed.events : [];
+        state.bills  = Array.isArray(parsed.bills)  ? parsed.bills  : [];
+        state.todos  = Array.isArray(parsed.todos)  ? parsed.todos  : [];
+        state.weather = parsed.weather || null;
+      }
+    }
+  }catch(e){ /* start empty */ }
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+}
+function uid(){
+  return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,9);
+}
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
+/* ============ Dates ============ */
+function pad(n){ return (n<10?"0":"")+n; }
+function dateStr(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function todayStr(){ return dateStr(new Date()); }
+function tomorrowDate(){ var d=new Date(); d.setDate(d.getDate()+1); return d; }
+function parseDate(s){ var p=s.split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
+function fmtTime(t){
+  if(!t) return "";
+  var p=t.split(":"); var h=+p[0], m=+p[1];
+  var ap = h>=12 ? "PM" : "AM"; var h12 = h%12; if(h12===0) h12=12;
+  return h12+":"+pad(m)+" "+ap;
+}
+function daysBetween(a, b){ // whole days from date a to date b (local, midnight-based)
+  var ms = 86400000;
+  return Math.round((new Date(b.getFullYear(),b.getMonth(),b.getDate()) - new Date(a.getFullYear(),a.getMonth(),a.getDate()))/ms);
+}
+
+/* ============ Header ============ */
+function renderHeader(){
+  var now = new Date();
+  var days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  var months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  document.getElementById("hdr-date").textContent =
+    days[now.getDay()]+", "+months[now.getMonth()]+" "+now.getDate()+", "+now.getFullYear();
+  var h = now.getHours();
+  var g = h < 12 ? "Good morning" : (h < 18 ? "Good afternoon" : "Good evening");
+  document.getElementById("hdr-greeting").textContent = g + ", Dusty";
+}
+
+/* ============ Weather ============ */
+var WX_CODES = {
+  0:["Clear sky","☀️"], 1:["Mostly clear","🌤️"], 2:["Partly cloudy","⛅"], 3:["Overcast","☁️"],
+  45:["Foggy","🌫️"], 48:["Foggy","🌫️"],
+  51:["Light drizzle","🌦️"], 53:["Drizzle","🌦️"], 55:["Drizzle","🌦️"],
+  56:["Freezing drizzle","🌧️"], 57:["Freezing drizzle","🌧️"],
+  61:["Light rain","🌧️"], 63:["Rain","🌧️"], 65:["Heavy rain","🌧️"],
+  66:["Freezing rain","🌧️"], 67:["Freezing rain","🌧️"],
+  71:["Light snow","🌨️"], 73:["Snow","🌨️"], 75:["Heavy snow","🌨️"], 77:["Snow grains","🌨️"],
+  80:["Light showers","🌦️"], 81:["Showers","🌦️"], 82:["Violent showers","⛈️"],
+  85:["Snow showers","🌨️"], 86:["Snow showers","🌨️"],
+  95:["Thunderstorm","⛈️"], 96:["Thunderstorm w/ hail","⛈️"], 99:["Thunderstorm w/ hail","⛈️"]
+};
+function wxInfo(code){
+  return WX_CODES[code] || ["—","🌡️"];
+}
+function renderWeather(){
+  var body = document.getElementById("wx-body");
+  var upd = document.getElementById("wx-updated");
+  var w = state.weather;
+  if(!w){
+    body.innerHTML = '<div class="empty">Weather unavailable right now.</div>';
+    upd.textContent = "";
+    return;
+  }
+  var info = wxInfo(w.code);
+  var html = '<div class="wx-main"><div class="wx-icon">'+info[1]+'</div><div>'
+    + '<div class="wx-temp">'+Math.round(w.temp)+'°</div>'
+    + '<div class="wx-cond">'+esc(info[0])+'</div>'
+    + '<div class="wx-sub">High '+Math.round(w.hi)+'° · Low '+Math.round(w.lo)+'°'
+    + (w.rain != null ? ' · Rain chance '+Math.round(w.rain)+'%' : '')
+    + '</div></div></div>';
+  body.innerHTML = html;
+  if(w.at){
+    var d = new Date(w.at);
+    upd.textContent = "Updated " + fmtTime(pad(d.getHours())+":"+pad(d.getMinutes())) + (w.stale ? " (last saved copy)" : "");
+  } else upd.textContent = "";
+}
+function fetchWeather(){
+  var url = "https://api.open-meteo.com/v1/forecast?latitude=30.2627&longitude=-94.2293"
+    + "&current=temperature_2m,weather_code"
+    + "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+    + "&temperature_unit=fahrenheit&timezone=America%2FChicago";
+  fetch(url).then(function(r){ return r.json(); }).then(function(j){
+    if(!j || !j.current || !j.daily) throw new Error("bad wx");
+    state.weather = {
+      temp: j.current.temperature_2m,
+      code: j.current.weather_code,
+      hi: j.daily.temperature_2m_max[0],
+      lo: j.daily.temperature_2m_min[0],
+      rain: (j.daily.precipitation_probability_max && j.daily.precipitation_probability_max[0] != null)
+              ? j.daily.precipitation_probability_max[0] : null,
+      at: Date.now(), stale: false
+    };
+    save(); renderWeather();
+  }).catch(function(){
+    if(state.weather){ state.weather.stale = true; }
+    renderWeather();
+  });
+}
+
+/* ============ Events ============ */
+var editingEventId = null;
+function eventEndPassed(ev, now){
+  var ref = ev.end || ev.start;
+  if(!ref) return false;
+  var p = ref.split(":"); var end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), +p[0], +p[1]);
+  return end < now;
+}
+function eventRow(ev, now, showDate){
+  var past = (ev.date === todayStr()) && eventEndPassed(ev, now);
+  var timeTxt = ev.start ? fmtTime(ev.start) + (ev.end ? "–" + fmtTime(ev.end) : "") : "All day";
+  if(showDate) timeTxt = ev.date.slice(5).replace("-","/") + (ev.start ? " " + fmtTime(ev.start) : "");
+  return '<div class="row'+(past?' past':'')+'">'
+    + '<div class="time">'+esc(timeTxt)+'</div>'
+    + '<div class="body"><div class="title">'+esc(ev.title)+'</div>'
+    + (ev.place ? '<div class="place">📍 '+esc(ev.place)+'</div>' : '')
+    + (ev.note ? '<div class="note">'+esc(ev.note)+'</div>' : '')
+    + '</div>'
+    + '<div class="actions"><button data-edit-event="'+ev.id+'">Edit</button>'
+    + '<button class="danger" data-del-event="'+ev.id+'">✕</button></div></div>';
+}
+function renderEvents(){
+  var list = document.getElementById("events-list");
+  var now = new Date(), ts = todayStr();
+  var todays = state.events.filter(function(e){ return e.date === ts; })
+    .sort(function(a,b){ return (a.start||"").localeCompare(b.start||""); });
+  list.innerHTML = todays.length ? todays.map(function(e){ return eventRow(e, now, false); }).join("")
+    : '<div class="empty">Nothing scheduled today.</div>';
+}
+function openEventPanel(ev){
+  editingEventId = ev ? ev.id : null;
+  document.getElementById("event-panel-title").textContent = ev ? "Edit Event" : "Add Event";
+  document.getElementById("ev-title").value = ev ? ev.title : "";
+  document.getElementById("ev-date").value = ev ? ev.date : todayStr();
+  document.getElementById("ev-start").value = ev ? (ev.start||"") : "";
+  document.getElementById("ev-end").value = ev ? (ev.end||"") : "";
+  document.getElementById("ev-place").value = ev ? (ev.place||"") : "";
+  document.getElementById("ev-note").value = ev ? (ev.note||"") : "";
+  showPanel("event-panel");
+}
+function saveEvent(){
+  var title = document.getElementById("ev-title").value.trim();
+  var date = document.getElementById("ev-date").value;
+  if(!title){ alert("Give the event a title."); return; }
+  if(!date){ alert("Pick a date."); return; }
+  var data = {
+    title: title, date: date,
+    start: document.getElementById("ev-start").value || "",
+    end: document.getElementById("ev-end").value || "",
+    place: document.getElementById("ev-place").value.trim(),
+    note: document.getElementById("ev-note").value.trim()
+  };
+  if(editingEventId){
+    for(var i=0;i<state.events.length;i++){
+      if(state.events[i].id === editingEventId){ for(var k in data) state.events[i][k]=data[k]; break; }
+    }
+  } else {
+    data.id = uid(); state.events.push(data);
+  }
+  save(); hidePanels(); renderAll();
+}
+
+/* ============ Bills ============ */
+var editingBillId = null;
+function nextOccurrence(bill, from){
+  // from: Date (today). Returns Date of next due date on/after `from`.
+  if(bill.monthly){
+    var day = Math.min(Math.max(1, bill.dueDay||1), 31);
+    function clamped(y, m){ var last = new Date(y, m+1, 0).getDate(); return Math.min(day, last); }
+    var cand = new Date(from.getFullYear(), from.getMonth(), clamped(from.getFullYear(), from.getMonth()));
+    if(daysBetween(from, cand) < 0){
+      var nm = from.getMonth()+1, ny = from.getFullYear() + (nm>11?1:0); nm = nm%12;
+      cand = new Date(ny, nm, clamped(ny, nm));
+    }
+    return cand;
+  }
+  return parseDate(bill.dueDate);
+}
+function dueLabel(d){
+  if(d === 0) return {txt:"Due today", cls:"due today"};
+  if(d === 1) return {txt:"Tomorrow", cls:"due tomorrow"};
+  return {txt:"In "+d+" days", cls:"due"};
+}
+function money(n){
+  var v = parseFloat(n); if(isNaN(v)) v = 0;
+  return "$" + v.toFixed(2);
+}
+function billRow(bill, occ, days){
+  var lab = dueLabel(days);
+  return '<div class="row"><div class="body"><div class="title">'+esc(bill.name)+'</div>'
+    + '<div class="place">'+occ.toLocaleDateString("en-US",{weekday:"short", month:"short", day:"numeric"})+'</div></div>'
+    + '<span class="amt">'+money(bill.amount)+'</span><span class="'+lab.cls+'">'+lab.txt+'</span>'
+    + '<div class="actions"><button data-edit-bill="'+bill.id+'">Edit</button>'
+    + '<button class="danger" data-del-bill="'+bill.id+'">✕</button></div></div>';
+}
+function renderBills(){
+  var now = new Date();
+  var dueList = document.getElementById("bills-due-list");
+  var items = [];
+  state.bills.forEach(function(b){
+    var occ = nextOccurrence(b, now);
+    var d = daysBetween(now, occ);
+    if(d >= 0 && d <= 7) items.push({bill:b, occ:occ, days:d});
+  });
+  items.sort(function(a,b){ return a.days - b.days; });
+  dueList.innerHTML = items.length ? items.map(function(it){ return billRow(it.bill, it.occ, it.days); }).join("")
+    : '<div class="empty">No bills due in the next 7 days.</div>';
+
+  var all = document.getElementById("all-bills");
+  if(!state.bills.length){
+    all.innerHTML = '<div class="empty">No bills yet. Tap + Add to put your first one in.</div>';
+    return;
+  }
+  var rows = state.bills.map(function(b){
+    var occ = nextOccurrence(b, now); var d = daysBetween(now, occ);
+    var when = b.monthly ? ("Monthly · day " + b.dueDay) : occ.toLocaleDateString("en-US",{month:"short", day:"numeric", year:"numeric"});
+    var nextTxt = d < 0 ? "past due" : (d === 0 ? "due today" : (d === 1 ? "due tomorrow" : "due in "+d+" days"));
+    return '<div class="row"><div class="body"><div class="title">'+esc(b.name)+'</div>'
+      + '<div class="place">'+esc(when)+' · next: '+nextTxt+'</div></div>'
+      + '<span class="amt">'+money(b.amount)+'</span>'
+      + '<div class="actions"><button data-edit-bill="'+b.id+'">Edit</button>'
+      + '<button class="danger" data-del-bill="'+b.id+'">✕</button></div></div>';
+  });
+  all.innerHTML = rows.join("");
+}
+function openBillPanel(bill){
+  editingBillId = bill ? bill.id : null;
+  document.getElementById("bill-panel-title").textContent = bill ? "Edit Bill" : "Add Bill";
+  document.getElementById("bill-name").value = bill ? bill.name : "";
+  document.getElementById("bill-amount").value = bill ? bill.amount : "";
+  document.getElementById("bill-monthly").checked = bill ? !!bill.monthly : false;
+  document.getElementById("bill-date").value = bill && !bill.monthly ? bill.dueDate : todayStr();
+  document.getElementById("bill-day").value = bill && bill.monthly ? bill.dueDay : "";
+  toggleBillMode();
+  showPanel("bill-panel");
+}
+function toggleBillMode(){
+  var m = document.getElementById("bill-monthly").checked;
+  document.getElementById("bill-date-wrap").style.display = m ? "none" : "block";
+  document.getElementById("bill-day-wrap").style.display = m ? "block" : "none";
+}
+function saveBill(){
+  var name = document.getElementById("bill-name").value.trim();
+  var amount = parseFloat(document.getElementById("bill-amount").value);
+  var monthly = document.getElementById("bill-monthly").checked;
+  if(!name){ alert("Give the bill a name."); return; }
+  if(isNaN(amount)){ alert("Enter an amount."); return; }
+  var data = { name:name, amount:amount, monthly:monthly };
+  if(monthly){
+    var day = parseInt(document.getElementById("bill-day").value, 10);
+    if(isNaN(day) || day < 1 || day > 31){ alert("Enter a due day between 1 and 31."); return; }
+    data.dueDay = day; data.dueDate = "";
+  } else {
+    var dd = document.getElementById("bill-date").value;
+    if(!dd){ alert("Pick a due date."); return; }
+    data.dueDate = dd; data.dueDay = null;
+  }
+  if(editingBillId){
+    for(var i=0;i<state.bills.length;i++){
+      if(state.bills[i].id === editingBillId){ for(var k in data) state.bills[i][k]=data[k]; break; }
+    }
+  } else {
+    data.id = uid(); state.bills.push(data);
+  }
+  save(); hidePanels(); renderAll();
+}
+
+/* ============ Tomorrow ============ */
+function renderTomorrow(){
+  var body = document.getElementById("tomorrow-body");
+  var tmr = tomorrowDate(), ts = dateStr(tmr), now = new Date();
+  var evs = state.events.filter(function(e){ return e.date === ts; })
+    .sort(function(a,b){ return (a.start||"").localeCompare(b.start||""); });
+  var html = "";
+  evs.forEach(function(e){
+    html += '<div class="tmr-item"><span class="tt">'+(e.start ? fmtTime(e.start) : "All day")+'</span>'+esc(e.title)
+      + (e.place ? ' <span style="color:var(--muted)">· '+esc(e.place)+'</span>' : '') + '</div>';
+  });
+  state.bills.forEach(function(b){
+    var occ = nextOccurrence(b, now);
+    if(dateStr(occ) === ts){
+      html += '<div class="tmr-item"><span class="tt">💵</span>'+esc(b.name)+' — '+money(b.amount)+' due</div>';
+    }
+  });
+  body.innerHTML = html || '<div class="empty">Nothing on the books for tomorrow.</div>';
+}
+
+/* ============ Todos ============ */
+function renderTodos(){
+  var list = document.getElementById("todo-list");
+  if(!state.todos.length){
+    list.innerHTML = '<div class="empty">No to-dos. Add one below.</div>';
+    return;
+  }
+  list.innerHTML = state.todos.map(function(t){
+    return '<div class="todo-row'+(t.done?' done':'')+'">'
+      + '<input type="checkbox" data-todo-toggle="'+t.id+'"'+(t.done?' checked':'')+'>'
+      + '<span class="t">'+esc(t.text)+'</span>'
+      + '<div class="actions"><button class="danger" data-del-todo="'+t.id+'">✕</button></div></div>';
+  }).join("");
+}
+function addTodo(){
+  var inp = document.getElementById("todo-input");
+  var txt = inp.value.trim();
+  if(!txt) return;
+  state.todos.push({ id: uid(), text: txt, done: false });
+  inp.value = "";
+  save(); renderTodos();
+}
+
+/* ============ Panels ============ */
+function showPanel(id){
+  document.getElementById("overlay").classList.add("open");
+  document.getElementById(id).classList.add("open");
+}
+function hidePanels(){
+  document.getElementById("overlay").classList.remove("open");
+  document.getElementById("event-panel").classList.remove("open");
+  document.getElementById("bill-panel").classList.remove("open");
+}
+
+/* ============ Backup ============ */
+function exportBackup(){
+  var payload = { app:"today", version:1, exported:new Date().toISOString(),
+    events: state.events, bills: state.bills, todos: state.todos };
+  var blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "today-backup-" + todayStr() + ".json";
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
+}
+function importBackup(file){
+  var reader = new FileReader();
+  reader.onload = function(){
+    try{
+      var data = JSON.parse(reader.result);
+      var added = 0;
+      function merge(key){
+        if(!Array.isArray(data[key])) return;
+        var have = {};
+        state[key].forEach(function(x){ have[x.id] = true; });
+        data[key].forEach(function(x){
+          if(x && x.id && !have[x.id]){ state[key].push(x); have[x.id] = true; added++; }
+        });
+      }
+      merge("events"); merge("bills"); merge("todos");
+      save(); renderAll();
+      alert(added ? ("Imported — added " + added + " new item" + (added===1?"":"s") + ". Nothing on this device was changed or removed.")
+                  : "Nothing new to import — everything in that backup is already here.");
+    }catch(e){ alert("That file could not be read as a Today backup."); }
+  };
+  reader.readAsText(file);
+}
+
+/* ============ Wiring ============ */
+function renderAll(){
+  renderHeader(); renderWeather(); renderEvents(); renderBills(); renderTomorrow(); renderTodos();
+}
+document.addEventListener("click", function(e){
+  var t = e.target;
+  function attr(name){ return t.getAttribute && t.getAttribute(name); }
+  var ee = attr("data-edit-event"), de = attr("data-del-event");
+  var eb = attr("data-edit-bill"), db = attr("data-del-bill");
+  var dt = attr("data-del-todo");
+  if(ee){ var ev = state.events.filter(function(x){return x.id===ee;})[0]; if(ev) openEventPanel(ev); return; }
+  if(de){ if(confirm("Delete this event?")){ state.events = state.events.filter(function(x){return x.id!==de;}); save(); renderAll(); } return; }
+  if(eb){ var bl = state.bills.filter(function(x){return x.id===eb;})[0]; if(bl) openBillPanel(bl); return; }
+  if(db){ if(confirm("Delete this bill?")){ state.bills = state.bills.filter(function(x){return x.id!==db;}); save(); renderAll(); } return; }
+  if(dt){ state.todos = state.todos.filter(function(x){return x.id!==dt;}); save(); renderTodos(); return; }
+});
+document.addEventListener("change", function(e){
+  var id = e.target.getAttribute && e.target.getAttribute("data-todo-toggle");
+  if(id){
+    state.todos.forEach(function(t){ if(t.id===id) t.done = e.target.checked; });
+    save(); renderTodos();
+  }
+  if(e.target.id === "bill-monthly") toggleBillMode();
+});
+document.getElementById("btn-add-event").addEventListener("click", function(){ openEventPanel(null); });
+document.getElementById("ev-cancel").addEventListener("click", hidePanels);
+document.getElementById("ev-save").addEventListener("click", saveEvent);
+document.getElementById("btn-add-bill").addEventListener("click", function(){ openBillPanel(null); });
+document.getElementById("bill-cancel").addEventListener("click", hidePanels);
+document.getElementById("bill-save").addEventListener("click", saveBill);
+document.getElementById("overlay").addEventListener("click", hidePanels);
+document.getElementById("btn-toggle-allbills").addEventListener("click", function(){
+  var el = document.getElementById("all-bills");
+  var open = el.style.display !== "none";
+  el.style.display = open ? "none" : "block";
+  this.textContent = open ? "All bills ▾" : "All bills ▴";
+});
+document.getElementById("btn-add-todo").addEventListener("click", addTodo);
+document.getElementById("todo-input").addEventListener("keydown", function(e){ if(e.key === "Enter") addTodo(); });
+document.getElementById("btn-clear-done").addEventListener("click", function(){
+  state.todos = state.todos.filter(function(t){ return !t.done; });
+  save(); renderTodos();
+});
+document.getElementById("btn-export").addEventListener("click", exportBackup);
+document.getElementById("btn-import").addEventListener("click", function(){
+  document.getElementById("import-file").click();
+});
+document.getElementById("import-file").addEventListener("change", function(){
+  if(this.files && this.files[0]) importBackup(this.files[0]);
+  this.value = "";
+});
+
+/* ============ Init ============ */
+load();
+renderAll();
+fetchWeather();
+if("serviceWorker" in navigator){
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("sw.js").catch(function(){});
+  });
+}
+</script>
+</body>
+</html>
